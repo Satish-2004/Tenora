@@ -1,13 +1,11 @@
 'use client';
 
 import React from 'react';
-import { useAuth } from '../store/AuthContext';
-import { Home, Ticket, History, User, LogOut } from 'lucide-react';
+import { Home, Ticket, History, User } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 export const BottomNav: React.FC = () => {
-  const { logout } = useAuth();
   const pathname = usePathname();
 
   const navItems = [
@@ -54,17 +52,6 @@ export const BottomNav: React.FC = () => {
           </Link>
         );
       })}
-
-      {/* Logout mobile button */}
-      <button
-        onClick={logout}
-        className="flex flex-col items-center justify-center py-1 w-12 text-rose-400 hover:text-rose-300"
-      >
-        <LogOut className="w-6 h-6" />
-        <span className="text-[10px] mt-1 font-bold text-slate-500">
-          Logout
-        </span>
-      </button>
     </nav>
   );
 };

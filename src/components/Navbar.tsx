@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { useAuth } from '../store/AuthContext';
-import { Bell, Award, Home, ChevronDown } from 'lucide-react';
+import { Bell, Award, Home } from 'lucide-react';
 import Link from 'next/link';
 
 export const Navbar: React.FC = () => {
@@ -25,8 +25,9 @@ export const Navbar: React.FC = () => {
           </div>
           <div>
             <div className="flex items-center gap-1">
-              <span className="font-bold text-lg text-slate-100 tracking-wider">SOSA</span>
-              <ChevronDown className="w-4 h-4 text-slate-400 group-hover:text-slate-200 transition-colors" />
+              <span className="font-bold text-lg text-slate-100 tracking-wider">
+                {user?.hostelName || 'SOSA'}
+              </span>
             </div>
             <span className="text-[10px] font-medium text-cyan-400/80 uppercase tracking-widest">
               Tenant Portal

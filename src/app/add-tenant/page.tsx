@@ -27,7 +27,7 @@ function RegisterTenantForm() {
   const [parentPhone, setParentPhone] = useState('');
   const [aadharNumber, setAadharNumber] = useState('');
   const [occupation, setOccupation] = useState('');
-  const [joinedDate, setJoinedDate] = useState('2026-05-18');
+  const [joinedDate, setJoinedDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [monthlyFee, setMonthlyFee] = useState('');
   const [deposit, setDeposit] = useState('');
   const [paymentStatus, setPaymentStatus] = useState<'Pending' | 'Paid'>('Pending');

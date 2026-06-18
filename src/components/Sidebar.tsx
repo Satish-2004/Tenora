@@ -2,12 +2,12 @@
 
 import React from 'react';
 import { useAuth } from '../store/AuthContext';
-import { Home, Ticket, History, User, LogOut } from 'lucide-react';
+import { Home, Ticket, History, User } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 export const Sidebar: React.FC = () => {
-  const { logout, user } = useAuth();
+  const { user } = useAuth();
   const pathname = usePathname();
 
   const navItems = [
@@ -52,7 +52,7 @@ export const Sidebar: React.FC = () => {
         })}
       </div>
 
-      {/* User Info & Logout */}
+      {/* User Info */}
       <div className="flex flex-col gap-4 border-t border-white/5 pt-4">
         {user && (
           <div className="flex items-center gap-3 px-3 py-1">
@@ -65,14 +65,6 @@ export const Sidebar: React.FC = () => {
             </div>
           </div>
         )}
-        
-        <button
-          onClick={logout}
-          className="flex items-center gap-3 px-4 py-3 rounded-xl border border-transparent text-rose-400 hover:text-rose-300 hover:bg-rose-950/20 hover:border-rose-500/20 transition-all group"
-        >
-          <LogOut className="w-5 h-5 transition-transform group-hover:-translate-x-1" />
-          <span className="text-sm font-semibold">Logout Session</span>
-        </button>
       </div>
     </aside>
   );

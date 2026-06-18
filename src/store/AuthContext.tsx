@@ -21,6 +21,7 @@ interface AuthContextType {
   dashboardData: DashboardData | null;
   tickets: Ticket[];
   toasts: Toast[];
+  dashboardError: string | null;
   login: (email: string, password: string) => Promise<void>;
   logout: () => void;
   updateProfile: (data: Partial<Tenant>) => Promise<void>;
@@ -42,6 +43,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [dashboardError, setDashboardError] = useState<string | null>(null);
   
   const router = useRouter();
   const pathname = usePathname();
@@ -63,12 +65,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const fetchDashboard = useCallback(async () => {
     if (!token) return;
     setIsDashboardLoading(true);
+    setDashboardError(null);
     try {
-      const data = await tenantService.getDashboard();
+      const data = await tenantService.getDashboard(token);
       setDashboardData(data);
       setUser(data.tenant);
     } catch (err: any) {
-      showToast(err.message || 'Failed to fetch dashboard data', 'error');
+      const errMsg = err.message || 'Failed to fetch dashboard data';
+      setDashboardError(errMsg);
+      showToast(errMsg, 'error');
     } finally {
       setIsDashboardLoading(false);
     }
@@ -79,7 +84,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!token) return;
     setIsTicketsLoading(true);
     try {
-      const data = await ticketService.getTickets();
+      const data = await ticketService.getTickets(token);
       setTickets(data);
     } catch (err: any) {
       showToast(err.message || 'Failed to load tickets', 'error');
@@ -97,12 +102,34 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return;
       }
 
-      const storedToken = localStorage.getItem('tenant_token');
+      let activeToken = null;
+      if (typeof window !== 'undefined') {
+        const params = new URLSearchParams(window.location.search);
+        const queryToken = params.get('token');
+        if (queryToken) {
+          localStorage.setItem('tenant_token', queryToken);
+          activeToken = queryToken;
+          
+          // Clean up URL query parameters
+          try {
+            const url = new URL(window.location.href);
+            url.searchParams.delete('token');
+            url.searchParams.delete('hostelId');
+            url.searchParams.delete('tenantId');
+            window.history.replaceState({}, '', url.pathname + url.search);
+          } catch (e) {
+            console.error('Failed to clean URL parameters', e);
+          }
+        }
+      }
+
+      const storedToken = activeToken || localStorage.getItem('tenant_token');
       if (storedToken) {
         try {
           setToken(storedToken);
+          setDashboardError(null);
           // Get dashboard data to verify token and load user details
-          const data = await tenantService.getDashboard();
+          const data = await tenantService.getDashboard(storedToken);
           setDashboardData(data);
           setUser(data.tenant);
           
@@ -110,13 +137,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           if (pathname === '/login') {
             router.push('/');
           }
-        } catch (err) {
-          console.error('Session verification failed, logging out', err);
-          localStorage.removeItem('tenant_token');
-          setToken(null);
-          setUser(null);
-          if (pathname !== '/login' && pathname !== '/add-tenant' && pathname !== '/register-tenant') {
-            router.push('/login');
+        } catch (err: any) {
+          console.error('Session verification failed:', err);
+          // If it is a live JWT token, do not clear session, just set the dashboard error
+          if (storedToken && storedToken !== 'mock-jwt-token-xyz-12345') {
+            setDashboardError(err.message || 'The data is not fetching try after some time');
+          } else {
+            localStorage.removeItem('tenant_token');
+            setToken(null);
+            setUser(null);
+            if (pathname !== '/login' && pathname !== '/add-tenant' && pathname !== '/register-tenant') {
+              router.push('/login');
+            }
           }
         }
       } else {
@@ -165,6 +197,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setToken(null);
     setUser(null);
     setDashboardData(null);
+    setDashboardError(null);
     setTickets([]);
     showToast('Logged out successfully', 'info');
     router.push('/login');
@@ -202,7 +235,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         description,
         category,
         imageUrl: imageUrl || undefined
-      });
+      }, token || undefined);
 
       showToast('Complaint ticket raised successfully!', 'success');
       // Refresh tickets list
@@ -227,6 +260,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         dashboardData,
         tickets,
         toasts,
+        dashboardError,
         login,
         logout,
         updateProfile,

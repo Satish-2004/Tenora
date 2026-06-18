@@ -1,8 +1,8 @@
 import axios from 'axios';
-import { Tenant, Ticket, DashboardData, TicketCategory } from '../types';
+import { Tenant, Ticket, DashboardData, TicketCategory, HostelInfo } from '../types';
 
 // Fallback to local storage for fully functional interactive dummy mock data
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://13.60.202.87:4000/api';
 
 const api = axios.create({
   baseURL: API_URL,
@@ -123,7 +123,76 @@ export const authService = {
 };
 
 export const tenantService = {
-  getDashboard: async (): Promise<DashboardData> => {
+  getDashboard: async (token?: string): Promise<DashboardData> => {
+    const activeToken = token || (typeof window !== 'undefined' ? localStorage.getItem('tenant_token') : null);
+    const isLiveToken = activeToken && activeToken !== 'mock-jwt-token-xyz-12345';
+
+    if (isLiveToken) {
+      try {
+        console.log('Fetching live dashboard data with token:', activeToken);
+        const response = await axios.post(`http://13.60.202.87:4000/api/dashboard`, {
+          token: activeToken
+        });
+        
+        const data = response.data;
+        console.log('Successfully fetched live dashboard data:', data);
+        
+        const backendTenant = data.tenant || {};
+        const backendHostel = data.hostel || {};
+        const backendRoom = data.room || {};
+        const backendPayments = data.payments || {};
+
+        const paymentStatusMap: Record<string, string> = {
+          'pending': 'Pending',
+          'paid': 'Paid',
+          'unpaid': 'Unpaid',
+          'overdue': 'Overdue'
+        };
+
+        const rawStatus = (backendTenant.paymentStatus || '').toLowerCase();
+        const mappedStatus = paymentStatusMap[rawStatus] || 'Pending';
+
+        const mappedTenant: Tenant = {
+          id: backendTenant.id || 'N/A',
+          name: backendTenant.name || 'Tenant',
+          email: backendTenant.email || '',
+          phone: backendTenant.phoneNumber || '',
+          roomNo: backendRoom.roomNumber ? `A-${backendRoom.roomNumber}` : 'N/A',
+          roomType: backendRoom.roomType === 'single' ? 'Non AC' : 'AC',
+          hostelName: backendHostel.hostelName || 'Hostel',
+          monthlyFee: backendPayments.monthlyRent || 0,
+          dueAmount: backendPayments.totalDues || 0,
+          paymentStatus: mappedStatus as any,
+          joinDate: backendTenant.joinedDate ? new Date(backendTenant.joinedDate).toISOString().split('T')[0] : ''
+        };
+
+        const tickets = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('mock_tickets') || '[]') : [];
+        const facilities = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('mock_facilities') || '[]') : ['WiFi', 'AC', 'Attached Bathroom', 'Food Included'];
+
+        const backendHostelMapped: HostelInfo = {
+          id: backendHostel.id || '',
+          hostelName: backendHostel.hostelName || '',
+          hostelType: backendHostel.hostelType || '',
+          ownerName: backendHostel.ownerName || '',
+          email: backendHostel.email || '',
+          ownerNumber: backendHostel.ownerNumber || ''
+        };
+
+        return {
+          tenant: mappedTenant,
+          facilities: facilities.length > 0 ? facilities : ['WiFi', 'AC', 'Attached Bathroom', 'Food Included'],
+          recentTickets: tickets.slice(0, 2),
+          hostel: backendHostelMapped,
+          room: backendRoom,
+          payments: backendPayments
+        };
+      } catch (err: any) {
+        console.error('API call failed in tenantService.getDashboard:', err);
+        throw new Error('The data is not fetching try after some time');
+      }
+    }
+
+    // Default mock data fallback
     initializeMockData();
     await delay(1000);
 
@@ -176,12 +245,12 @@ export const tenantService = {
   }, token?: string): Promise<void> => {
     await delay(1500);
     console.log('Initiating POST request to backend...');
-    console.log('URL: https://hostelmanegemnt.onrender.com/api/temporary-tenant/submit');
+    console.log('URL: http://13.60.202.87:4000/api/temporary-tenant/submit');
     console.log('Payload:', tenantData);
     console.log('Token present:', !!token);
     try {
       const headers = token ? { Authorization: `Bearer ${token}` } : {};
-      const response = await axios.post('https://hostelmanegemnt.onrender.com/api/temporary-tenant/submit', tenantData, { headers });
+      const response = await axios.post('http://13.60.202.87:4000/api/temporary-tenant/submit', tenantData, { headers });
       console.log('POST request succeeded with status:', response.status);
     } catch (err: any) {
       console.error('API call failed in tenantService.register:', err);
@@ -195,7 +264,7 @@ export const tenantService = {
 
   getHostelRooms: async (hostelId: string, token: string): Promise<any> => {
     try {
-      const response = await axios.get(`https://hostelmanegemnt.onrender.com/api/room/${hostelId}`, {
+      const response = await axios.get(`http://13.60.202.87:4000/api/room/${hostelId}`, {
         headers: {
           Authorization: `Bearer ${token}`
         }
@@ -218,7 +287,31 @@ export const tenantService = {
 };
 
 export const ticketService = {
-  getTickets: async (): Promise<Ticket[]> => {
+  getTickets: async (token?: string): Promise<Ticket[]> => {
+    const activeToken = token || (typeof window !== 'undefined' ? localStorage.getItem('tenant_token') : null);
+    const isLiveToken = activeToken && activeToken !== 'mock-jwt-token-xyz-12345';
+
+    if (isLiveToken) {
+      try {
+        const response = await axios.post(`http://13.60.202.87:4000/api/dashboard/tickets`, {
+          token: activeToken
+        });
+        const tickets = response.data.tickets || [];
+        return tickets.map((t: any) => ({
+          id: t._id,
+          title: t.title,
+          description: t.description,
+          category: t.category,
+          status: t.status === 'open' ? 'Pending' : t.status === 'in-progress' ? 'In Progress' : 'Resolved',
+          date: t.createdAt ? new Date(t.createdAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+          imageUrl: t.imageLink || undefined
+        }));
+      } catch (err: any) {
+        console.error('Failed to fetch live tickets:', err);
+        throw new Error('Failed to load tickets. Please try again later.');
+      }
+    }
+
     initializeMockData();
     await delay(1000);
 
@@ -231,7 +324,35 @@ export const ticketService = {
     }
   },
 
-  raiseTicket: async (ticketData: { title: string; description: string; category: TicketCategory; imageUrl?: string }): Promise<Ticket> => {
+  raiseTicket: async (ticketData: { title: string; description: string; category: TicketCategory; imageUrl?: string }, token?: string): Promise<Ticket> => {
+    const activeToken = token || (typeof window !== 'undefined' ? localStorage.getItem('tenant_token') : null);
+    const isLiveToken = activeToken && activeToken !== 'mock-jwt-token-xyz-12345';
+
+    if (isLiveToken) {
+      try {
+        const response = await axios.post(`http://13.60.202.87:4000/api/dashboard/ticket`, {
+          token: activeToken,
+          title: ticketData.title,
+          category: ticketData.category,
+          description: ticketData.description,
+          imageLink: ticketData.imageUrl || null
+        });
+        const t = response.data.ticket;
+        return {
+          id: t._id,
+          title: t.title,
+          description: t.description,
+          category: t.category,
+          status: t.status === 'open' ? 'Pending' : t.status === 'in-progress' ? 'In Progress' : 'Resolved',
+          date: t.createdAt ? new Date(t.createdAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
+          imageUrl: t.imageLink || undefined
+        };
+      } catch (err: any) {
+        console.error('Failed to raise live ticket:', err);
+        throw new Error('Failed to raise ticket. Please try again later.');
+      }
+    }
+
     initializeMockData();
     await delay(1500);
 
